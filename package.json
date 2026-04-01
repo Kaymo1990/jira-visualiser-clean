@@ -1,0 +1,16 @@
+{
+  "name": "jira-epic-visualizer",
+  "version": "1.0.0",
+  "description": "Visualize Jira epics and their linked issues as an interactive graph",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "npx nodemon server.js"
+  },
+  "dependencies": {
+    "axios": "^1.13.6",
+    "cors": "^2.8.5",
+    "dotenv": "^16.6.1",
+    "express": "^4.19.2"
+  }
+}

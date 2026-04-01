@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jira Epic Visualizer</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- vis-network for graph rendering -->
+  <script src="https://unpkg.com/vis-network@9.1.9/dist/vis-network.min.js"></script>
+</head>
+<body>
+
+<header>
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#58a6ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/>
+    <line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/>
+    <line x1="4.93" y1="4.93" x2="7.05" y2="7.05"/><line x1="16.95" y1="16.95" x2="19.07" y2="19.07"/>
+    <line x1="4.93" y1="19.07" x2="7.05" y2="16.95"/><line x1="16.95" y1="7.05" x2="19.07" y2="4.93"/>
+  </svg>
+  <h1>Jira Epic Visualizer</h1>
+  <div class="mode-tabs" id="modeTabs">
+    <button id="tabEpic" class="mode-tab active">Epic Visualizer</button>
+    <button id="tabIncident" class="mode-tab">Incident Map</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar">
+    <div class="sidebar-section">
+      <h2>Query</h2>
+      <div id="epicQueryPanel">
+        <label for="epicKey">Epic Key</label>
+        <div class="epic-row">
+          <input id="epicKey" type="text" value="CUST-4672" placeholder="CUST-4672" />
+          <button id="fetchBtn">Visualise</button>
+        </div>
+
+        <label for="depth" style="margin-top:14px;">Link depth <span id="depthLabel" style="color:var(--accent)">2</span></label>
+        <input id="depth" type="range" min="1" max="3" value="2" style="width:100%;accent-color:var(--accent)" />
+        <div style="display:flex;justify-content:space-between;font-size:0.72rem;color:var(--text-muted);margin-top:2px;">
+          <span>Shallow</span><span>Deep</span>
+        </div>
+      </div>
+
+      <div id="incidentQueryPanel" style="display:none">
+        <label for="incidentKey">Incident Number (optional)</label>
+        <input id="incidentKey" type="text" placeholder="FRS-3263" />
+
+        <label for="incidentTeam">Team</label>
+        <select id="incidentTeam">
+          <option value="">All teams</option>
+        </select>
+
+        <label style="margin-top:10px">Incident Status</label>
+        <div id="incidentStatusList" class="incident-status-list"></div>
+
+        <label for="incidentDepth" style="margin-top:14px;">Dependency depth <span id="incidentDepthLabel" style="color:var(--accent)">2</span></label>
+        <input id="incidentDepth" type="range" min="1" max="3" value="2" style="width:100%;accent-color:var(--accent)" />
+        <div style="display:flex;justify-content:space-between;font-size:0.72rem;color:var(--text-muted);margin-top:2px;">
+          <span>Shallow</span><span>Deep</span>
+        </div>
+
+        <div class="epic-row" style="margin-top:12px">
+          <button id="incidentFetchBtn" style="width:100%">Visualise Incident Map</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Status filter (populated dynamically after graph loads) -->
+    <div class="sidebar-section" id="statusFilterSection" style="display:none">
+      <div class="epics-header" id="statusFilterToggle">
+        <h2>Filter by Status</h2>
+        <span id="statusFilterChevron" class="chevron open">&#9658;</span>
+      </div>
+      <div id="statusFilterBody">
+        <div id="statusFilterList"></div>
+      </div>
+    </div>
+
+    <!-- Epics Browser -->
+    <div class="sidebar-section" id="epicsBrowserSection">
+      <div class="epics-header" id="epicsBrowserToggle">
+        <h2>Browse Epics</h2>
+        <span id="epicsChevron" class="chevron">▸</span>
+      </div>
+      <div id="epicsBrowserBody" style="display:none">
+        <div style="display:flex;gap:6px;margin-top:10px">
+          <input id="projectFilter" type="text" placeholder="Project key e.g. CUST" />
+          <button id="loadEpicsBtn" class="tool-btn" style="padding:7px 12px;white-space:nowrap">Load</button>
+        </div>
+        <div id="epicsLoading" style="display:none;color:var(--text-muted);font-size:0.8rem;padding:6px 0">Fetching epics…</div>
+        <div id="favouritesList"></div>
+        <div id="allEpicsList" class="epic-list"></div>
+      </div>
+    </div>
+
+    <!-- Node detail -->
+    <div id="detail">
+      <h2>Selected Issue</h2>
+      <div id="detail-content"></div>
+    </div>
+
+    <!-- Legend -->
+    <div class="legend">
+      <h2>Legend</h2>
+      <div class="legend-item"><div class="dot" style="background:#7c3aed"></div>Epic</div>
+      <div class="legend-item"><div class="dot" style="background:#0369a1"></div>Story</div>
+      <div class="legend-item"><div class="dot" style="background:#b45309"></div>Task</div>
+      <div class="legend-item"><div class="dot" style="background:#be185d"></div>Bug</div>
+      <div class="legend-item"><div class="dot" style="background:#065f46"></div>Sub-task</div>
+      <div class="legend-item"><div class="dot" style="background:#06b6d4"></div>Spike</div>
+      <div class="legend-item"><div class="dot" style="background:#22c55e"></div>Engineering Improvement</div>
+      <div class="legend-item"><div class="dot" style="background:#eab308"></div>Platform Incident</div>
+      <div class="legend-item"><div class="dot" style="background:#374151"></div>Other</div>
+      <div style="margin-top:10px;font-size:0.78rem;color:var(--text-muted);">
+        <div>─── contains (epic → child)</div>
+        <div style="margin-top:4px;">- - - linked issue</div>
+        <div style="margin-top:8px;display:flex;align-items:center;gap:6px">
+          🚩 = blocked / flagged
+        </div>
+      </div>
+    </div>
+
+    <div class="stats" id="stats" style="display:none">
+      <span>Nodes: <b id="statNodes">0</b></span>
+      <span>Edges: <b id="statEdges">0</b></span>
+      <span id="cacheStatus" style="font-size:0.75rem;color:var(--text-muted)"></span>
+      <button id="refreshBtn" title="Force refresh from Jira" style="margin-left:auto;background:none;border:1px solid var(--border);color:var(--text-muted);border-radius:4px;padding:2px 8px;cursor:pointer;font-size:0.75rem">&#8635; Refresh</button>
+    </div>
+  </aside>
+
+  <!-- ── Graph ── -->
+  <div id="graph-wrap">
+    <div id="graph"></div>
+
+    <!-- Overlays -->
+    <div class="overlay" id="emptyOverlay">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      Enter a Jira Epic key and click <strong style="color:var(--text);margin:0 4px">Visualise</strong>
+    </div>
+
+    <div class="overlay hidden" id="loadingOverlay">
+      <div class="spinner"></div>
+      <span>Fetching issues from Jira…</span>
+    </div>
+
+    <div class="overlay hidden" id="errorOverlay">
+      <div class="error-box" id="errorMsg"></div>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="toolbar" id="toolbar" style="display:none">
+      <button class="tool-btn" id="fitBtn">Fit</button>
+      <button class="tool-btn" id="hierarchyBtn">Hierarchy</button>
+      <button class="tool-btn" id="forceBtn">Force</button>
+    </div>
+  </div>
+
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

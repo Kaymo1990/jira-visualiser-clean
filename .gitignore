@@ -1,0 +1,8 @@
+# Never commit real credentials
+.env
+node_modules/
+
+# Local deployment/log artifacts
+*.zip
+webapp-logs*/
+.tmp_check.ps1
